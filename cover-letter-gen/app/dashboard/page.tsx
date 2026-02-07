@@ -29,8 +29,11 @@ export default function DashboardPage() {
                 setGeneratedContent(result.data!);
             } else {
                 setError(result.error || "Unknown error occurred");
+                if (result.data) {
+                    setGeneratedContent(result.data);
+                }
             }
-        } catch (e) {
+        } catch (e: any) {
             console.error("Error:", e);
             setError(e instanceof Error ? e.message : "An error occurred");
         } finally {
@@ -82,13 +85,22 @@ export default function DashboardPage() {
             {/* Right: Output */}
             <div className="w-1/2 flex flex-col">
                 <div className="p-8 bg-white dark:bg-slate-800 rounded-xl shadow-sm border border-slate-200 dark:border-slate-700 h-full overflow-y-auto prose dark:prose-invert max-w-none">
-                    {error ? (
-                        <div className="h-full flex flex-col items-center justify-center text-red-500">
-                            <p className="font-semibold">Error:</p>
-                            <p>{error}</p>
+                    {error && !generatedContent ? (
+                        <div className="h-full flex flex-col items-center justify-center text-red-500 text-center px-4">
+                            <p className="font-semibold text-xl mb-2">Error</p>
+                            <p className="text-slate-600 dark:text-slate-400">{error}</p>
                         </div>
                     ) : generatedContent ? (
-                        <div className="whitespace-pre-wrap">{generatedContent}</div>
+                        <div className="animate-in fade-in duration-700">
+                            {error && (
+                                <div className="p-4 bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-200 rounded-lg mb-6 text-sm border border-amber-200 dark:border-amber-800/50">
+                                    <strong>Note:</strong> {error}
+                                </div>
+                            )}
+                            <div className="whitespace-pre-wrap">
+                                <ReactMarkdown>{generatedContent}</ReactMarkdown>
+                            </div>
+                        </div>
                     ) : (
                         <div className="h-full flex flex-col items-center justify-center text-slate-400">
                             <Sparkles className="h-12 w-12 mb-4 opacity-20" />

@@ -6,12 +6,12 @@ import { coverLetters } from "@/db/schema";
 import OpenAI from "openai";
 
 // Initialize OpenAI client with GitHub Models endpoint
-const token = process.env.GITHUB_TOKEN;
 const endpoint = "https://models.inference.ai.azure.com";
-const modelName = "gpt-4o";
+const modelName = "gpt-4o-mini";
 
 export async function generateLetter({ resume, jobDescription }: { resume: string, jobDescription: string }) {
     try {
+        const token = process.env.GITHUB_TOKEN;
         const { userId } = await auth();
         if (!userId) {
             return { success: false, error: "Unauthorized - Please sign in" };
@@ -37,12 +37,15 @@ export async function generateLetter({ resume, jobDescription }: { resume: strin
             return { success: true, data: mockText };
         }
 
-        const client = new OpenAI({ baseURL: endpoint, apiKey: token });
+        const client = new OpenAI({
+            baseURL: endpoint,
+            apiKey: token,
+        });
 
         try {
             const response = await client.chat.completions.create({
                 messages: [
-                    { role: "system", content: "You are an expert career coach. Write a compelling, unique cover letter based on this resume and job description. Format it professionally." },
+                    { role: "system", content: "You are an expert career coach. Write a compelling, unique cover letter based on this resume and job description. Format it professionally. Use Markdown." },
                     { role: "user", content: `RESUME:\n${resume}\n\nJOB DESCRIPTION:\n${jobDescription}` }
                 ],
                 model: modelName,
@@ -61,14 +64,30 @@ export async function generateLetter({ resume, jobDescription }: { resume: strin
                 });
             } catch (dbError) {
                 console.error("Database save error:", dbError);
-                // Still return the generated text even if DB save fails
                 return { success: true, data: text };
             }
 
             return { success: true, data: text };
 
-        } catch (aiError) {
-            console.error("AI Generation Error:", aiError);
+        } catch (aiError: any) {
+            console.error("AI Generation Error details:", aiError);
+
+            const isAuthError = aiError.status === 401 ||
+                aiError.message?.includes("401") ||
+                aiError.message?.toLowerCase().includes("bad credentials");
+
+            if (isAuthError) {
+                console.warn("CRITICAL: GITHUB_TOKEN is invalid or expired. Falling back to Demo Mode.");
+
+                const demoLetter = `[DEMO MODE - INVALID API KEY]\n\nDear Hiring Manager,\n\nI am writing to express my strong interest in the position described. Although this is a simulated response (due to an invalid API key), my background in the skills mentioned in my resume makes me a great fit for your requirements.\n\nI look forward to the possibility of discussing this further.\n\nBest regards,\n[Your Name]`;
+
+                return {
+                    success: false,
+                    error: "Invalid GITHUB_TOKEN (401 Bad Credentials). Please update your token in .env.local. [Showing Demo Result Below]",
+                    data: demoLetter
+                };
+            }
+
             const errorMessage = aiError instanceof Error ? aiError.message : 'Unknown AI error';
             return { success: false, error: `AI Error: ${errorMessage}` };
         }
